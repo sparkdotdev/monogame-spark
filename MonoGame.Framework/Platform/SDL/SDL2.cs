@@ -325,6 +325,19 @@ internal static class Sdl
     public delegate int d_sdl_sethint(string name, string value);
     public static d_sdl_sethint SetHint = FuncLoader.LoadFunction<d_sdl_sethint>(NativeLibrary, "SDL_SetHint");
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate IntPtr d_sdl_getcurrentvideodriver();
+    private static d_sdl_getcurrentvideodriver SDL_GetCurrentVideoDriver = FuncLoader.LoadFunction<d_sdl_getcurrentvideodriver>(NativeLibrary, "SDL_GetCurrentVideoDriver");
+
+    /// <summary>
+    /// Returns the name of the initialized video driver, such as "x11", "wayland", "cocoa" or "windows",
+    /// or an empty string when the video subsystem is not initialized.
+    /// </summary>
+    public static string GetCurrentVideoDriver()
+    {
+        return InteropHelpers.Utf8ToString(SDL_GetCurrentVideoDriver());
+    }
+
     public static class Window
     {
         public const int PosUndefined = 0x1FFF0000;
@@ -347,6 +360,10 @@ internal static class Sdl
             FocusGained,
             FocusLost,
             Close,
+            TakeFocus,
+            HitTest,
+            IccProfChanged,
+            DisplayChanged,
         }
 
         public static class State
@@ -574,6 +591,25 @@ internal static class Sdl
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int d_sdl_getdisplaydpi(int displayIndex, out float ddpi, out float hdpi, out float vdpi);
+        private static d_sdl_getdisplaydpi SDL_GetDisplayDPI = FuncLoader.LoadFunction<d_sdl_getdisplaydpi>(NativeLibrary, "SDL_GetDisplayDPI");
+
+        /// <summary>
+        /// Reads the horizontal DPI SDL reports for a display. Returns false when it is unavailable.
+        /// </summary>
+        public static bool TryGetHorizontalDpi(int displayIndex, out float hdpi)
+        {
+            float ddpi, vdpi;
+            if (SDL_GetDisplayDPI == null || SDL_GetDisplayDPI(displayIndex, out ddpi, out hdpi, out vdpi) != 0)
+            {
+                hdpi = 0f;
+                return false;
+            }
+
+            return hdpi > 0f;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int d_sdl_getnumdisplaymodes(int displayIndex);
         private static d_sdl_getnumdisplaymodes SDL_GetNumDisplayModes = FuncLoader.LoadFunction<d_sdl_getnumdisplaymodes>(NativeLibrary, "SDL_GetNumDisplayModes");
 
@@ -682,6 +718,10 @@ internal static class Sdl
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void d_sdl_gl_swapwindow(IntPtr window);
         public static d_sdl_gl_swapwindow SwapWindow = FuncLoader.LoadFunction<d_sdl_gl_swapwindow>(NativeLibrary, "SDL_GL_SwapWindow");
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void d_sdl_gl_getdrawablesize(IntPtr window, out int w, out int h);
+        public static d_sdl_gl_getdrawablesize GetDrawableSize = FuncLoader.LoadFunction<d_sdl_gl_getdrawablesize>(NativeLibrary, "SDL_GL_GetDrawableSize");
     }
 
     public static class Mouse
@@ -770,6 +810,10 @@ internal static class Sdl
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate Button d_sdl_getmousestate(out int x, out int y);
         public static d_sdl_getmousestate GetState = FuncLoader.LoadFunction<d_sdl_getmousestate>(NativeLibrary, "SDL_GetMouseState");
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate IntPtr d_sdl_getmousefocus();
+        public static d_sdl_getmousefocus GetFocus = FuncLoader.LoadFunction<d_sdl_getmousefocus>(NativeLibrary, "SDL_GetMouseFocus");
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void d_sdl_setcursor(IntPtr cursor);
