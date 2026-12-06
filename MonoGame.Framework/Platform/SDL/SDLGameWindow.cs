@@ -131,6 +131,9 @@ namespace Microsoft.Xna.Framework
         private readonly bool _highDpi;
         private readonly bool _windowsPixelWindows;
         private readonly bool _wayland;
+        private readonly bool _x11;
+        private X11DisplayScale _x11Scale;
+        private bool _readScaleNow;
         // The display scale last reported through DisplayScaleChanged.
         private float _displayScale = 1f;
 
@@ -144,7 +147,19 @@ namespace Microsoft.Xna.Framework
             // pixels, so the display scale comes from the monitor's DPI instead of the drawable.
             _windowsPixelWindows = highDpi && CurrentPlatform.OS == OS.Windows &&
                 !IsHintEnabled(Sdl.GetHint("SDL_WINDOWS_DPI_SCALING"));
-            _wayland = highDpi && Sdl.GetCurrentVideoDriver() == "wayland";
+            var driver = highDpi ? Sdl.GetCurrentVideoDriver() : null;
+            _wayland = driver == "wayland";
+
+            // X11 windows are measured in pixels and SDL does not report the desktop scale, so read it
+            // from the X server. Without libX11 or a display only GDK_SCALE remains.
+            _x11 = driver == "x11";
+            if (_x11)
+            {
+                _x11Scale = X11DisplayScale.TryCreate();
+                _displayScale = _x11Scale != null
+                    ? _x11Scale.Scale
+                    : DisplayScaleMath.ResolveX11Scale(null, null, Environment.GetEnvironmentVariable("GDK_SCALE"));
+            }
 
             Instance = this;
 
@@ -415,6 +430,12 @@ namespace Microsoft.Xna.Framework
             if (!_highDpi || _handle == IntPtr.Zero)
                 return;
 
+            if (_x11Scale != null)
+            {
+                _x11Scale.Poll(_readScaleNow);
+                _readScaleNow = false;
+            }
+
             if (ApplyDrawableToBackBuffer())
                 OnClientSizeChanged();
 
@@ -424,6 +445,15 @@ namespace Microsoft.Xna.Framework
                 _displayScale = scale;
                 OnDisplayScaleChanged();
             }
+        }
+
+        /// <summary>
+        /// Asks the next <see cref="PollDisplayMetrics"/> to re-read a desktop scale that is not tracked
+        /// through the drawable, for example after the window regained focus.
+        /// </summary>
+        internal void RequestDisplayScaleRead()
+        {
+            _readScaleNow = true;
         }
 
         /// <summary>
@@ -536,6 +566,9 @@ namespace Microsoft.Xna.Framework
 
         private float MeasureDisplayScale()
         {
+            if (_x11)
+                return _x11Scale != null ? _x11Scale.Scale : _displayScale;
+
             if (_windowsPixelWindows)
             {
                 float dpi;
@@ -579,6 +612,13 @@ namespace Microsoft.Xna.Framework
 
             if (_icon != IntPtr.Zero)
                 Sdl.FreeSurface(_icon);
+
+            // The X connection belongs to the event loop thread; leave it to process exit otherwise.
+            if (disposing && _x11Scale != null)
+            {
+                _x11Scale.Dispose();
+                _x11Scale = null;
+            }
 
             _disposed = true;
         }

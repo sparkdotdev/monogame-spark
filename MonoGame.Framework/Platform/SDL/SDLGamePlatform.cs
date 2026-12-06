@@ -245,6 +245,8 @@ namespace Microsoft.Xna.Framework
                                 break;
                             case Sdl.Window.EventId.FocusGained:
                                 IsActive = true;
+                                if (_view.IsHighDpi)
+                                    _view.RequestDisplayScaleRead();
                                 break;
                             case Sdl.Window.EventId.FocusLost:
                                 IsActive = false;
