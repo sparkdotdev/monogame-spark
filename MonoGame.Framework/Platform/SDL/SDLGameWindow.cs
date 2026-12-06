@@ -130,6 +130,7 @@ namespace Microsoft.Xna.Framework
         private bool _wasMoved, _supressMoved;
         private readonly bool _highDpi;
         private readonly bool _windowsPixelWindows;
+        private readonly bool _wayland;
         // The display scale last reported through DisplayScaleChanged.
         private float _displayScale = 1f;
 
@@ -143,6 +144,7 @@ namespace Microsoft.Xna.Framework
             // pixels, so the display scale comes from the monitor's DPI instead of the drawable.
             _windowsPixelWindows = highDpi && CurrentPlatform.OS == OS.Windows &&
                 !IsHintEnabled(Sdl.GetHint("SDL_WINDOWS_DPI_SCALING"));
+            _wayland = highDpi && Sdl.GetCurrentVideoDriver() == "wayland";
 
             Instance = this;
 
@@ -430,8 +432,7 @@ namespace Microsoft.Xna.Framework
         /// </summary>
         private bool ApplyDrawableToBackBuffer()
         {
-            var service = _game.Services.GetService(typeof(IGraphicsDeviceService)) as IGraphicsDeviceService;
-            var device = service != null ? service.GraphicsDevice : null;
+            var device = CurrentGraphicsDevice();
             if (device == null || _handle == IntPtr.Zero)
                 return false;
 
@@ -453,6 +454,77 @@ namespace Microsoft.Xna.Framework
             device.Viewport = new Viewport(0, 0, width, height);
             device.ScissorRectangle = new Rectangle(0, 0, width, height);
             return true;
+        }
+
+        /// <summary>
+        /// Converts a mouse position relative to the window, in window units, to back-buffer pixels.
+        /// </summary>
+        /// <param name="x">The position from the global pointer position minus the window position.</param>
+        /// <param name="y">The position from the global pointer position minus the window position.</param>
+        internal Point MouseToBackBuffer(int x, int y)
+        {
+            var window = WindowSize();
+            var backBuffer = BackBufferSize();
+            var scaled = backBuffer.X != window.X || backBuffer.Y != window.Y;
+
+            // Wayland has no global pointer position, and SDL places a Wayland window at the origin of its
+            // display, so use the position relative to the window there. Elsewhere use it while the pointer
+            // is over this window, because it is rounded once instead of twice.
+            if (_wayland || (scaled && Sdl.Mouse.GetFocus() == _handle))
+                Sdl.Mouse.GetState(out x, out y);
+
+            if (!scaled)
+                return new Point(x, y);
+
+            return new Point(
+                DisplayScaleMath.ScaleCoordinate(x, window.X, backBuffer.X),
+                DisplayScaleMath.ScaleCoordinate(y, window.Y, backBuffer.Y));
+        }
+
+        /// <summary>
+        /// Converts a position in back-buffer pixels to window units relative to the window.
+        /// </summary>
+        internal Point BackBufferToWindow(int x, int y)
+        {
+            var window = WindowSize();
+            var backBuffer = BackBufferSize();
+            return new Point(
+                DisplayScaleMath.ScaleCoordinate(x, backBuffer.X, window.X),
+                DisplayScaleMath.ScaleCoordinate(y, backBuffer.Y, window.Y));
+        }
+
+        /// <summary>
+        /// The window size SDL measures pointer positions against. While a fullscreen change completes it
+        /// can be ahead of <see cref="ClientBounds"/>, which follows the size events.
+        /// </summary>
+        private Point WindowSize()
+        {
+            if (_handle != IntPtr.Zero)
+            {
+                int width, height;
+                Sdl.Window.GetSize(_handle, out width, out height);
+                if (width > 0 && height > 0)
+                    return new Point(width, height);
+            }
+
+            return new Point(_width, _height);
+        }
+
+        private Point BackBufferSize()
+        {
+            var device = CurrentGraphicsDevice();
+            if (device == null)
+                return DrawableSize;
+
+            var parameters = device.PresentationParameters;
+            return new Point(parameters.BackBufferWidth, parameters.BackBufferHeight);
+        }
+
+        private GraphicsDevice CurrentGraphicsDevice()
+        {
+            // Game.GraphicsDevice throws when no graphics device service is registered.
+            var service = _game.Services.GetService(typeof(IGraphicsDeviceService)) as IGraphicsDeviceService;
+            return service != null ? service.GraphicsDevice : null;
         }
 
         private static bool IsHintEnabled(string value)

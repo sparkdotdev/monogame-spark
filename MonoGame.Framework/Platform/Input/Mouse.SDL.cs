@@ -39,6 +39,16 @@ namespace Microsoft.Xna.Framework.Input
             window.MouseState.X = x - clientBounds.X;
             window.MouseState.Y = y - clientBounds.Y;
 
+            // With high DPI the window is measured in window units but the game draws in back-buffer
+            // pixels, so report the position in back-buffer pixels.
+            var sdlWindow = window as SdlGameWindow;
+            if (sdlWindow != null && sdlWindow.IsHighDpi)
+            {
+                var position = sdlWindow.MouseToBackBuffer(window.MouseState.X, window.MouseState.Y);
+                window.MouseState.X = position.X;
+                window.MouseState.Y = position.Y;
+            }
+
             return window.MouseState;
         }
 
@@ -46,6 +56,14 @@ namespace Microsoft.Xna.Framework.Input
         {
             PrimaryWindow.MouseState.X = x;
             PrimaryWindow.MouseState.Y = y;
+
+            var sdlWindow = PrimaryWindow as SdlGameWindow;
+            if (sdlWindow != null && sdlWindow.IsHighDpi)
+            {
+                var position = sdlWindow.BackBufferToWindow(x, y);
+                x = position.X;
+                y = position.Y;
+            }
             
             Sdl.Mouse.WarpInWindow(PrimaryWindow.Handle, x, y);
         }
