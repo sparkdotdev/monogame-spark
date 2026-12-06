@@ -82,6 +82,41 @@ namespace Microsoft.Xna.Framework
             }
         }
 
+        public override float DisplayScale
+        {
+            get
+            {
+                if (!_highDpi)
+                    return 1f;
+
+                // Measure the current value, so that ClientSizeChanged handlers running before
+                // DisplayScaleChanged already see the new scale.
+                return _handle != IntPtr.Zero ? MeasureDisplayScale() : _displayScale;
+            }
+        }
+
+        public override Point DrawableSize
+        {
+            get
+            {
+                if (_handle == IntPtr.Zero)
+                    return new Point(_width, _height);
+
+                int width, height;
+                Sdl.GL.GetDrawableSize(_handle, out width, out height);
+                return new Point(width, height);
+            }
+        }
+
+        /// <summary>
+        /// Whether this window opted in to display scaling when it was created. When it did, the back
+        /// buffer follows the drawable size in pixels while the window size stays in window units.
+        /// </summary>
+        internal bool IsHighDpi
+        {
+            get { return _highDpi; }
+        }
+
         public static GameWindow Instance;
         public uint? Id;
         public bool IsFullScreen;
@@ -93,10 +128,14 @@ namespace Microsoft.Xna.Framework
         private string _screenDeviceName;
         private int _width, _height;
         private bool _wasMoved, _supressMoved;
+        private readonly bool _highDpi;
+        // The display scale last reported through DisplayScaleChanged.
+        private float _displayScale = 1f;
 
-        public SdlGameWindow(Game game)
+        public SdlGameWindow(Game game, bool highDpi)
         {
             _game = game;
+            _highDpi = highDpi;
             _screenDeviceName = "";
 
             Instance = this;
@@ -143,6 +182,9 @@ namespace Microsoft.Xna.Framework
                 Sdl.Window.State.InputFocus |
                 Sdl.Window.State.MouseFocus;
 
+            if (_highDpi)
+                initflags |= Sdl.Window.State.AllowHighDPI;
+
             if (_handle != IntPtr.Zero)
                 Sdl.Window.Destroy(_handle);
 
@@ -173,6 +215,9 @@ namespace Microsoft.Xna.Framework
             Sdl.Window.SetResizable(_handle, _resizable);
 
             SetCursorVisible(_mouseVisible);
+
+            if (_highDpi)
+                _displayScale = MeasureDisplayScale();
         }
 
         ~SdlGameWindow()
@@ -283,6 +328,10 @@ namespace Microsoft.Xna.Framework
             if ((Sdl.version > new Sdl.Version() { Major = 2, Minor = 0, Patch = 4 }  || !AllowUserResizing) && !_wasMoved)
                 Sdl.Window.SetPosition(Handle, centerX, centerY);
 
+            // The window was sized in window units; the back buffer covers its drawable in pixels.
+            if (_highDpi)
+                ApplyDrawableToBackBuffer();
+
             if (IsFullScreen != _willBeFullScreen)
                 OnClientSizeChanged();
 
@@ -304,6 +353,12 @@ namespace Microsoft.Xna.Framework
 
         public void ClientResize(int width, int height)
         {
+            if (_highDpi)
+            {
+                ClientResizeHighDpi();
+                return;
+            }
+
             // SDL reports many resize events even if the Size didn't change.
             // Only call the code below if it actually changed.
             if (_game.GraphicsDevice.PresentationParameters.BackBufferWidth == width &&
@@ -320,6 +375,88 @@ namespace Microsoft.Xna.Framework
             Sdl.Window.GetSize(Handle, out _width, out _height);
 
             OnClientSizeChanged();
+        }
+
+        private void ClientResizeHighDpi()
+        {
+            // Read the size back from SDL instead of trusting the event: SDL sends size events with the
+            // window size unchanged, or zero, when only the pixel density changed.
+            int width, height;
+            Sdl.Window.GetSize(Handle, out width, out height);
+
+            var windowChanged = false;
+            if (width > 0 && height > 0 && (width != _width || height != _height))
+            {
+                _width = width;
+                _height = height;
+                windowChanged = true;
+            }
+
+            if (ApplyDrawableToBackBuffer() || windowChanged)
+                OnClientSizeChanged();
+        }
+
+        /// <summary>
+        /// Keeps the back buffer on the drawable and raises <see cref="GameWindow.DisplayScaleChanged"/>
+        /// when the display scale changed. The event loop calls this once per frame for high-DPI windows,
+        /// because the drawable can change without a change of the window size in window units, for
+        /// example when the window moves to a display with another scale.
+        /// </summary>
+        internal void PollDisplayMetrics()
+        {
+            if (!_highDpi || _handle == IntPtr.Zero)
+                return;
+
+            if (ApplyDrawableToBackBuffer())
+                OnClientSizeChanged();
+
+            var scale = MeasureDisplayScale();
+            if (scale != _displayScale)
+            {
+                _displayScale = scale;
+                OnDisplayScaleChanged();
+            }
+        }
+
+        /// <summary>
+        /// Sizes the back buffer, the viewport and the scissor rectangle to the drawable.
+        /// Returns true when the back buffer changed.
+        /// </summary>
+        private bool ApplyDrawableToBackBuffer()
+        {
+            var service = _game.Services.GetService(typeof(IGraphicsDeviceService)) as IGraphicsDeviceService;
+            var device = service != null ? service.GraphicsDevice : null;
+            if (device == null || _handle == IntPtr.Zero)
+                return false;
+
+            // A minimized window can report an empty drawable; keep the last back buffer.
+            if ((Sdl.Window.GetWindowFlags(_handle) & Sdl.Window.State.Minimized) != 0)
+                return false;
+
+            int width, height;
+            Sdl.GL.GetDrawableSize(_handle, out width, out height);
+            if (width <= 0 || height <= 0)
+                return false;
+
+            var parameters = device.PresentationParameters;
+            if (parameters.BackBufferWidth == width && parameters.BackBufferHeight == height)
+                return false;
+
+            parameters.BackBufferWidth = width;
+            parameters.BackBufferHeight = height;
+            device.Viewport = new Viewport(0, 0, width, height);
+            device.ScissorRectangle = new Rectangle(0, 0, width, height);
+            return true;
+        }
+
+        private float MeasureDisplayScale()
+        {
+            int width, height, drawableWidth, drawableHeight;
+            Sdl.Window.GetSize(_handle, out width, out height);
+            Sdl.GL.GetDrawableSize(_handle, out drawableWidth, out drawableHeight);
+
+            var scale = DisplayScaleMath.PointWindowScale(width, height, drawableWidth, drawableHeight);
+            return scale > 0 ? scale : _displayScale;
         }
 
         protected internal override void SetSupportedOrientations(DisplayOrientation orientations)

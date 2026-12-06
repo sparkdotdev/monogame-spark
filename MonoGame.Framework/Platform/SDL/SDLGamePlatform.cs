@@ -49,6 +49,9 @@ namespace Microsoft.Xna.Framework
 
             _dropList = new List<string>();
 
+            // Read the switch once: SDL needs it before initialization and the window keeps it.
+            var highDpi = GameWindow.AllowHighDpi;
+
             Sdl.Init((int)(
                 Sdl.InitFlags.Video |
                 Sdl.InitFlags.Joystick |
@@ -58,7 +61,7 @@ namespace Microsoft.Xna.Framework
 
             Sdl.DisableScreenSaver();
 
-            Window = _view = new SdlGameWindow(_game);
+            Window = _view = new SdlGameWindow(_game, highDpi);
         }
 
         public override void BeforeInitialize()
@@ -242,6 +245,10 @@ namespace Microsoft.Xna.Framework
                             case Sdl.Window.EventId.Close:
                                 Game.Exit();
                                 break;
+                            case Sdl.Window.EventId.DisplayChanged:
+                                if (_view.IsHighDpi)
+                                    _view.PollDisplayMetrics();
+                                break;
                         }
                         break;
 
@@ -268,6 +275,9 @@ namespace Microsoft.Xna.Framework
                         break;
                 }
             }
+
+            if (_view.IsHighDpi)
+                _view.PollDisplayMetrics();
         }
 
         private int UTF8ToUnicode(int utf8)
@@ -327,6 +337,18 @@ namespace Microsoft.Xna.Framework
 
         public override void EndScreenDeviceChange(string screenDeviceName, int clientWidth, int clientHeight)
         {
+            if (_view.IsHighDpi)
+            {
+                // The presentation parameters hold the back buffer in drawable pixels, so size the
+                // window from the preferred size, which is in window units.
+                var manager = _game.Services.GetService(typeof(IGraphicsDeviceManager)) as GraphicsDeviceManager;
+                if (manager != null)
+                {
+                    clientWidth = manager.PreferredBackBufferWidth;
+                    clientHeight = manager.PreferredBackBufferHeight;
+                }
+            }
+
             _view.EndScreenDeviceChange(screenDeviceName, clientWidth, clientHeight);
         }
 
