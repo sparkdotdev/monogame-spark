@@ -121,6 +121,12 @@ namespace Microsoft.Xna.Framework
         /// On macOS the application bundle must also declare <c>NSHighResolutionCapable</c> in its
         /// Info.plist, or the system keeps the drawable at the window size.
         /// </para>
+        /// <para>
+        /// On Windows, DesktopGL requests per-monitor-v2 DPI awareness and SDL's DPI scaling through the
+        /// <c>SDL_WINDOWS_DPI_AWARENESS</c> and <c>SDL_WINDOWS_DPI_SCALING</c> hints. The application
+        /// should still declare PerMonitorV2 awareness in its manifest, so that windows and dialogs created
+        /// before the game starts are DPI aware too.
+        /// </para>
         /// </remarks>
         public static bool AllowHighDpi
         {

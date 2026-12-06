@@ -129,6 +129,7 @@ namespace Microsoft.Xna.Framework
         private int _width, _height;
         private bool _wasMoved, _supressMoved;
         private readonly bool _highDpi;
+        private readonly bool _windowsPixelWindows;
         // The display scale last reported through DisplayScaleChanged.
         private float _displayScale = 1f;
 
@@ -137,6 +138,11 @@ namespace Microsoft.Xna.Framework
             _game = game;
             _highDpi = highDpi;
             _screenDeviceName = "";
+
+            // Without SDL's DPI scaling (disabled through the environment) Windows measures the window in
+            // pixels, so the display scale comes from the monitor's DPI instead of the drawable.
+            _windowsPixelWindows = highDpi && CurrentPlatform.OS == OS.Windows &&
+                !IsHintEnabled(Sdl.GetHint("SDL_WINDOWS_DPI_SCALING"));
 
             Instance = this;
 
@@ -449,8 +455,24 @@ namespace Microsoft.Xna.Framework
             return true;
         }
 
+        private static bool IsHintEnabled(string value)
+        {
+            // Matches SDL_GetHintBoolean with a default of false.
+            return !string.IsNullOrEmpty(value) && value != "0" &&
+                !string.Equals(value, "false", StringComparison.OrdinalIgnoreCase);
+        }
+
         private float MeasureDisplayScale()
         {
+            if (_windowsPixelWindows)
+            {
+                float dpi;
+                var displayIndex = Sdl.Window.GetDisplayIndex(_handle);
+                return displayIndex >= 0 && Sdl.Display.TryGetHorizontalDpi(displayIndex, out dpi)
+                    ? DisplayScaleMath.QuantizeDesktopScale(dpi / DisplayScaleMath.ReferenceDpi)
+                    : _displayScale;
+            }
+
             int width, height, drawableWidth, drawableHeight;
             Sdl.Window.GetSize(_handle, out width, out height);
             Sdl.GL.GetDrawableSize(_handle, out drawableWidth, out drawableHeight);

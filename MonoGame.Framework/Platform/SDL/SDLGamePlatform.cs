@@ -52,6 +52,16 @@ namespace Microsoft.Xna.Framework
             // Read the switch once: SDL needs it before initialization and the window keeps it.
             var highDpi = GameWindow.AllowHighDpi;
 
+            // On Windows, per-monitor-v2 awareness together with SDL's DPI scaling measures windows in
+            // points, as on macOS and Wayland. SDL then handles WM_DPICHANGED itself: the window keeps its
+            // size in points and a size event lets the back buffer follow the new drawable. A value of
+            // either hint set in the environment takes precedence over these.
+            if (highDpi && CurrentPlatform.OS == OS.Windows)
+            {
+                Sdl.SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
+                Sdl.SetHint("SDL_WINDOWS_DPI_SCALING", "1");
+            }
+
             Sdl.Init((int)(
                 Sdl.InitFlags.Video |
                 Sdl.InitFlags.Joystick |
