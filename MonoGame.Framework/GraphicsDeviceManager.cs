@@ -547,6 +547,9 @@ namespace Microsoft.Xna.Framework
         /// <remarks>
         /// When called at startup this will automatically set the height during initialization.  If
         /// set after startup you must call ApplyChanges() for the height to be changed.
+        /// On DesktopGL with <see cref="GameWindow.AllowHighDpi"/> enabled this is the window height in
+        /// window units (points on macOS, native Wayland and Windows; pixels on X11), and the back buffer
+        /// is sized to the window's drawable in pixels instead (see <see cref="GameWindow.DrawableSize"/>).
         /// </remarks>
         public int PreferredBackBufferHeight
         {
@@ -567,6 +570,9 @@ namespace Microsoft.Xna.Framework
         /// <remarks>
         /// When called at startup this will automatically set the width during initialization.  If
         /// set after startup you must call ApplyChanges() for the width to be changed.
+        /// On DesktopGL with <see cref="GameWindow.AllowHighDpi"/> enabled this is the window width in
+        /// window units (points on macOS, native Wayland and Windows; pixels on X11), and the back buffer
+        /// is sized to the window's drawable in pixels instead (see <see cref="GameWindow.DrawableSize"/>).
         /// </remarks>
         public int PreferredBackBufferWidth
         {

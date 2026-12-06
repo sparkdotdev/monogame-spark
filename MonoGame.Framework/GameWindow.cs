@@ -92,6 +92,110 @@ namespace Microsoft.Xna.Framework
             }
         }
 
+        /// <summary>
+        /// The environment variable that sets the default value of <see cref="AllowHighDpi"/>.
+        /// </summary>
+        internal const string HighDpiEnvironmentVariable = "MONOGAME_ENABLE_HIGHDPI";
+
+        private static bool? _allowHighDpi;
+
+        /// <summary>
+        /// Gets or sets whether new game windows opt in to display scaling (high DPI support).
+        /// The default is <see langword="false"/>, or <see langword="true"/> when the
+        /// <c>MONOGAME_ENABLE_HIGHDPI</c> environment variable is <c>1</c> or <c>true</c>.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Set this before the <see cref="Game"/> is constructed. Changing it afterwards does not
+        /// affect a window that already exists. A value set here takes precedence over the
+        /// environment variable.
+        /// </para>
+        /// <para>
+        /// Currently only DesktopGL uses this switch; other platforms ignore it. When it is enabled on
+        /// DesktopGL, <see cref="ClientBounds"/> and the preferred back buffer size of the
+        /// <see cref="GraphicsDeviceManager"/> are in window units, while the back buffer, the viewport and
+        /// the mouse position are in pixels of <see cref="DrawableSize"/>. Window units are points on macOS,
+        /// native Wayland and Windows, and pixels on X11. See <see cref="DisplayScale"/>.
+        /// </para>
+        /// <para>
+        /// On macOS the application bundle must also declare <c>NSHighResolutionCapable</c> in its
+        /// Info.plist, or the system keeps the drawable at the window size.
+        /// </para>
+        /// </remarks>
+        public static bool AllowHighDpi
+        {
+            get
+            {
+                if (!_allowHighDpi.HasValue)
+                    _allowHighDpi = IsHighDpiRequested(Environment.GetEnvironmentVariable(HighDpiEnvironmentVariable));
+
+                return _allowHighDpi.Value;
+            }
+            set
+            {
+                _allowHighDpi = value;
+            }
+        }
+
+        /// <summary>
+        /// Interprets a value of the <c>MONOGAME_ENABLE_HIGHDPI</c> environment variable.
+        /// </summary>
+        internal static bool IsHighDpiRequested(string value)
+        {
+            if (value == null)
+                return false;
+
+            value = value.Trim();
+            return value == "1" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Gets the display scale of this window: the number of drawable pixels per point, where a point
+        /// is one pixel of a display at 100% scaling (96 DPI). Multiply sizes designed for 100% scaling by
+        /// this value to size user interface elements.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The value is 1 unless <see cref="AllowHighDpi"/> was enabled when the window was created.
+        /// </para>
+        /// <para>
+        /// On DesktopGL with high DPI enabled it is the drawable size divided by the window size on macOS,
+        /// native Wayland and Windows, where windows are measured in points. On X11 (including XWayland),
+        /// where windows are measured in pixels, it is the desktop scale read from <c>Xft.dpi</c>, the
+        /// XSETTINGS daemon or <c>GDK_SCALE</c>, quantized to 1/120 and clamped to the range 1 to 4.
+        /// </para>
+        /// <para>
+        /// The number of window units per point is
+        /// <c>DisplayScale * ClientBounds.Width / DrawableSize.X</c>. It is 1 for point windows and equals
+        /// <see cref="DisplayScale"/> for pixel windows; use it to size a window in points.
+        /// </para>
+        /// <para>
+        /// <see cref="DisplayScaleChanged"/> is raised when this value changes.
+        /// </para>
+        /// </remarks>
+        public virtual float DisplayScale
+        {
+            get { return 1f; }
+        }
+
+        /// <summary>
+        /// Gets the size, in pixels, of the area the window presents. On DesktopGL with
+        /// <see cref="AllowHighDpi"/> enabled the back buffer is kept at this size. Without high DPI it
+        /// equals the size of <see cref="ClientBounds"/>.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="ClientSizeChanged"/> is raised when the back buffer follows a change of this size,
+        /// including a change of display scale that leaves the window size in points unchanged.
+        /// </remarks>
+        public virtual Point DrawableSize
+        {
+            get
+            {
+                var bounds = ClientBounds;
+                return new Point(bounds.Width, bounds.Height);
+            }
+        }
+
         internal MouseState MouseState;
 	    internal TouchPanelState TouchPanelState;
 
@@ -122,6 +226,17 @@ namespace Microsoft.Xna.Framework
 	    /// Raised when <see cref="ScreenDeviceName"/> changed.
 	    /// </summary>
 		public event EventHandler<EventArgs> ScreenDeviceNameChanged;
+
+        /// <summary>
+        /// Raised when <see cref="DisplayScale"/> changed, for example when the window moved to a display
+        /// with a different scale or the desktop scale setting changed.
+        /// </summary>
+        /// <remarks>
+        /// A change of <see cref="DrawableSize"/> raises <see cref="ClientSizeChanged"/>; this event is
+        /// raised in addition when the scale itself changed. DesktopGL raises it from the game loop
+        /// before <see cref="Game.Update(GameTime)"/>, never while the graphics device is being reset.
+        /// </remarks>
+        public event EventHandler<EventArgs> DisplayScaleChanged;
 
 #if WINDOWS || DESKTOPGL|| ANGLE || NATIVE
 
@@ -227,6 +342,14 @@ namespace Microsoft.Xna.Framework
 		{
             EventHelpers.Raise(this, ScreenDeviceNameChanged, EventArgs.Empty);
 		}
+
+        /// <summary>
+        /// Called when <see cref="DisplayScale"/> changed. Raises the <see cref="DisplayScaleChanged"/> event.
+        /// </summary>
+        internal void OnDisplayScaleChanged()
+        {
+            EventHelpers.Raise(this, DisplayScaleChanged, EventArgs.Empty);
+        }
 
 #if WINDOWS || DESKTOPGL || ANGLE || NATIVE
 
