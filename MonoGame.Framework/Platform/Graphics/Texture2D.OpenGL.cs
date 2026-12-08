@@ -120,9 +120,11 @@ namespace Microsoft.Xna.Framework.Graphics
                 }
                 GraphicsExtensions.CheckGLError();
 
-#if !ANDROID
+#if !ANDROID && !DESKTOPGL
                 // Required to make sure that any texture uploads on a thread are completed
-                // before the main thread tries to use the texture.
+                // before the main thread tries to use the texture. DesktopGL has one context and
+                // runs every upload on the UI thread, where later commands already see the new
+                // texels, so waiting there would only stall the CPU until the GPU drains the frame.
                 GL.Finish();
                 GraphicsExtensions.CheckGLError();
 #endif
@@ -175,9 +177,11 @@ namespace Microsoft.Xna.Framework.Graphics
                 }
                 GraphicsExtensions.CheckGLError();
 
-#if !ANDROID
+#if !ANDROID && !DESKTOPGL
                 // Required to make sure that any texture uploads on a thread are completed
-                // before the main thread tries to use the texture.
+                // before the main thread tries to use the texture. DesktopGL has one context and
+                // runs every upload on the UI thread, where later commands already see the new
+                // texels, so waiting there would only stall the CPU until the GPU drains the frame.
                 GL.Finish();
                 GraphicsExtensions.CheckGLError();
 #endif

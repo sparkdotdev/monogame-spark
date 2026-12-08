@@ -187,6 +187,11 @@ Listed oldest first.
    `Mouse.SetPosition` back.
 7. **DesktopGL: read the X11 desktop scale when high DPI is enabled** - the `X11DisplayScale` reader.
 8. **Document the Spark patches** - this file.
+9. **DesktopGL: do not wait for the GPU after a texture upload** - `Texture2D.SetData` no longer ends with
+   `GL.Finish()` on DesktopGL. The call is there for platforms that upload from a second context; DesktopGL
+   has one context and runs every upload on the UI thread, so the wait only stalled the CPU until the GPU
+   had drawn everything queued in the frame. Not behind the high-DPI switch: it applies to every DesktopGL
+   game. Other platforms keep the call.
 
 ## Upstream references
 
@@ -257,4 +262,6 @@ These need real hardware and are not covered by the checks above:
 - [ ] KDE Plasma on Wayland with fractional scaling, both drivers; multi-monitor with different scales.
 - [ ] GNOME and KDE on Xorg with a scale set in their settings (XSETTINGS and `Xft.dpi`).
 - [ ] A Linux machine without `libX11.so.6` (Wayland only): starts, falls back to `GDK_SCALE`.
-- [ ] Every platform with the switch off: identical to the upstream package.
+- [ ] Every platform with the switch off: identical to the upstream package, apart from patch 9.
+- [ ] Windows, macOS and Linux with a real GPU: a texture updated every frame with `SetData` shows the new
+      pixels in the same frame, and the frame no longer waits for the GPU at the upload.
