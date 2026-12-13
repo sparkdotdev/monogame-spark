@@ -59,6 +59,13 @@ namespace Microsoft.Xna.Framework
             //Guide.Initialise(game);
         }
 
+        protected override void OnIsMouseVisibleChanged()
+        {
+            #if !TVOS
+            _viewController?.View.InvalidatePointerStyle();
+            #endif
+        }
+
         public override void TargetElapsedTimeChanged ()
         {
             CreateDisplayLink();

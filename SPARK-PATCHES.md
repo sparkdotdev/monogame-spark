@@ -193,6 +193,14 @@ Listed oldest first.
    had drawn everything queued in the frame. Not behind the high-DPI switch: it applies to every DesktopGL
    game. Other platforms keep the call.
 
+10. **iOS: make `Game.IsMouseVisible` hide the system pointer** - a trackpad or mouse on iPadOS draws the
+   system pointer over the game whatever `IsMouseVisible` says, so a game that draws its own cursor shows
+   two. The iOS view now owns a `UIPointerInteraction` whose style is the hidden pointer while
+   `IsMouseVisible` is false and the system default while it is true, and the platform asks UIKit for the
+   style again when the value changes. iOS 13.4 or later; earlier versions and tvOS are unchanged. Not
+   behind a switch: it applies to every iOS game, which matches DesktopGL, where `IsMouseVisible` already
+   hides the cursor.
+
 ## Upstream references
 
 - [#4802](https://github.com/MonoGame/MonoGame/issues/4802) - Retina/high-DPI support on DesktopGL, open

@@ -42,6 +42,9 @@ namespace Microsoft.Xna.Framework {
 			MultipleTouchEnabled = true;
             #endif
 			Opaque = true;
+            #if !TVOS
+			AttachPointerInteraction ();
+            #endif
 		}
 
 		protected override void Dispose (bool disposing)
