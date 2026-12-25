@@ -203,6 +203,9 @@ Listed oldest first.
 11. **DesktopGL: target .NET 11** - `MonoGame.Framework.DesktopGL` targets `net11.0`, and so do the projects
     that reference it: the tools, the content pipeline, the developer tools and the desktop tests. Building
     them needs the .NET 11 SDK.
+12. **iOS: target .NET 11 and iOS 26** - `MonoGame.Framework.iOS` and the iOS interactive test runner target
+    `net11.0-ios`, and their minimum OS rises to 26.0. The fixed platform version 18.0 is gone, so the
+    installed iOS workload chooses the SDK version.
 
 ## Upstream references
 
