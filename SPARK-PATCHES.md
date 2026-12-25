@@ -206,6 +206,8 @@ Listed oldest first.
 12. **iOS: target .NET 11 and iOS 26** - `MonoGame.Framework.iOS` and the iOS interactive test runner target
     `net11.0-ios`, and their minimum OS rises to 26.0. The fixed platform version 18.0 is gone, so the
     installed iOS workload chooses the SDK version.
+13. **Android: target .NET 11 and API 36** - `MonoGame.Framework.Android` targets `net11.0-android`; the
+    minimum OS rises from API 23 to API 36.
 
 ## Upstream references
 
