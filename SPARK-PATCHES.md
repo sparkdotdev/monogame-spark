@@ -8,7 +8,7 @@ under the Microsoft Public License (see [LICENSE.txt](LICENSE.txt)).
 |---|---|
 | Upstream base | `v3.8.6.1` (commit `76ed1c2`) |
 | Branch | `spark/3.8.6` |
-| Affected platform | DesktopGL only. Other platforms compile the new members with neutral defaults. |
+| Affected platform | DesktopGL, iOS and Android; each patch below says which. |
 
 ## Opt-in display scaling (high DPI) for DesktopGL
 
@@ -200,6 +200,9 @@ Listed oldest first.
    style again when the value changes. iOS 13.4 or later; earlier versions and tvOS are unchanged. Not
    behind a switch: it applies to every iOS game, which matches DesktopGL, where `IsMouseVisible` already
    hides the cursor.
+11. **DesktopGL: target .NET 11** - `MonoGame.Framework.DesktopGL` targets `net11.0`, and so do the projects
+    that reference it: the tools, the content pipeline, the developer tools and the desktop tests. Building
+    them needs the .NET 11 SDK.
 
 ## Upstream references
 
