@@ -208,6 +208,11 @@ Listed oldest first.
     installed iOS workload chooses the SDK version.
 13. **Android: target .NET 11 and API 36** - `MonoGame.Framework.Android` targets `net11.0-android`; the
     minimum OS rises from API 23 to API 36.
+14. **iOS: ask the display link for frames per second** - the display link was given a number of refreshes,
+    worked out as if every display refreshed 60 times a second, so on a display with another refresh rate, such
+    as a 120 Hz iPad, the game could run at a different rate than `TargetElapsedTime` asks for. The link now gets
+    the rate itself through `PreferredFramesPerSecond`. Not behind a switch: it applies to every iOS game. A
+    display that refreshes 60 times a second behaves as before.
 
 ## Upstream references
 

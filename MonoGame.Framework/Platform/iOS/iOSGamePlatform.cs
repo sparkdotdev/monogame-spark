@@ -78,10 +78,8 @@ namespace Microsoft.Xna.Framework
 
             _displayLink = UIScreen.MainScreen.CreateDisplayLink(_viewController.View as iOSGameView, new Selector("doTick"));
 
-            // FrameInterval represents how many frames must pass before the selector
-            // is called again. We calculate this by dividing our target elapsed time by
-            // the duration of a frame on iOS (Which is 1/60.0f at the time of writing this).
-            _displayLink.FrameInterval = (int)Math.Round(60f * Game.TargetElapsedTime.TotalSeconds);
+            // Asks for a rate, not for a number of refreshes, because the length of a refresh depends on the display.
+            _displayLink.PreferredFramesPerSecond = Math.Max(1, (int)Math.Round(1.0 / Game.TargetElapsedTime.TotalSeconds));
 
             _displayLink.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Default);
         }
