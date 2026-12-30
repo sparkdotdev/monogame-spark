@@ -17,7 +17,11 @@ namespace Microsoft.Xna.Framework.Input
         static bool IndexIsUsed(GCControllerPlayerIndex index)
         {
             foreach (var ctrl in GCController.Controllers)
-                if (ctrl.PlayerIndex == index) return true;
+                if (ctrl.PlayerIndex == index
+#if TVOS
+                    && ctrl.ExtendedGamepad != null
+#endif
+                    ) return true;
 
             return false;
         }
@@ -28,6 +32,11 @@ namespace Microsoft.Xna.Framework.Input
                 return;
             foreach (var controller in GCController.Controllers)
             {
+#if TVOS
+                // The Siri Remote has a micro profile and must not consume a gamepad index.
+                if (controller.ExtendedGamepad == null)
+                    continue;
+#endif
                 if (controller.PlayerIndex == index)
                     break;
                 if (controller.PlayerIndex == GCControllerPlayerIndex.Unset)
@@ -48,6 +57,10 @@ namespace Microsoft.Xna.Framework.Input
             {
                 if (controller == null)
                     continue;
+#if TVOS
+                if (controller.ExtendedGamepad == null)
+                    continue;
+#endif
                 if (controller.PlayerIndex == ind)
                     return GetCapabilities(controller);
             }
@@ -128,6 +141,10 @@ namespace Microsoft.Xna.Framework.Input
 
                 if (controller == null)
                     continue;
+#if TVOS
+                if (controller.ExtendedGamepad == null)
+                    continue;
+#endif
 
                 if (controller.PlayerIndex != ind)
                     continue;

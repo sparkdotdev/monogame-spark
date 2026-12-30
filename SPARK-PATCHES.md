@@ -7,8 +7,8 @@ under the Microsoft Public License (see [LICENSE.txt](LICENSE.txt)).
 | | |
 |---|---|
 | Upstream base | `v3.8.6.1` (commit `76ed1c2`) |
-| Branch | `spark/3.8.6` |
-| Affected platform | DesktopGL, iOS and Android; each patch below says which. |
+| Branch | `spark/3.8.6-tvos-041` |
+| Affected platform | DesktopGL, iOS, Android and tvOS; each patch below says which. |
 
 ## Opt-in display scaling (high DPI) for DesktopGL
 
@@ -286,3 +286,7 @@ These need real hardware and are not covered by the checks above:
 - [ ] Every platform with the switch off: identical to the upstream package, apart from patch 9.
 - [ ] Windows, macOS and Linux with a real GPU: a texture updated every frame with `SetData` shows the new
       pixels in the same frame, and the frame no longer waits for the GPU at the upload.
+
+## Apple TV framework
+
+`MonoGame.Framework.tvOS.csproj` targets .NET 11 and tvOS 26, with the existing Apple GLES game window and GCEventViewController. The tvOS build omits motion sensors and orientation conversion. It uses the default keyboard dialog, message box and media implementations and the existing NO_AUDIO path. A host that needs audio must provide it separately. The tvOS controller adapter reserves the four slots for extended pads, leaving the remote to the system. Unhandled Menu presses go to UIKit. A handled press stays with the registered platform back service.

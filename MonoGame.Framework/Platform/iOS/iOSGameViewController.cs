@@ -183,31 +183,18 @@ namespace Microsoft.Xna.Framework
                 {
                     if (platformBackButton == null)
                         platformBackButton = _platform.Game.Services.GetService<IPlatformBackButton>();
-                    if (platformBackButton != null)
-                    {
-                        if (!platformBackButton.Handled())
-                        {
-                            ControllerUserInteractionEnabled = true;
-                        }
-                        else
-                        {
-                            Microsoft.Xna.Framework.Input.GamePad.MenuPressed = true;
-                        }
-                    }
-                    else
-                    {
-                        ControllerUserInteractionEnabled = true;
-                    }
+                    if (platformBackButton?.Handled() == true)
+                        return;
                 }
             }
-            if (ControllerUserInteractionEnabled)
-                base.PressesBegan(presses, evt);
+
+            // Forward an unhandled system event without switching the controller to UI navigation.
+            base.PressesBegan(presses, evt);
         }
 
         public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
         {
-            if (ControllerUserInteractionEnabled)
-                base.PressesEnded(presses, evt);
+            base.PressesEnded(presses, evt);
         }
         #endif
     }
