@@ -4,6 +4,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using Microsoft.Xna.Framework;
@@ -999,12 +1000,47 @@ namespace MonoGame.Tests.Graphics
             t.Dispose();
         }
 
-        [Test]
 #if DESKTOPGL
-        [Ignore("PlatformGetData fails under OpenGL!")]
+        [Test]
+        public void Dxt5UploadsAndRewritesOddMipEdges()
+        {
+            Assert.IsFalse(gd.SupportsCompressedTextureFormat(SurfaceFormat.Color));
+            if (!gd.SupportsCompressedTextureFormat(SurfaceFormat.Dxt5))
+                Assert.Ignore("The active context does not expose DXT5.");
+
+            using (var texture = new Texture2D(gd, 12, 8, true, SurfaceFormat.Dxt5))
+            {
+                // 12x8, 6x4, 3x2, 1x1. All four levels contain whole 16-byte blocks.
+                var sizes = new[] { 96, 32, 16, 16 };
+                Assert.AreEqual(sizes.Length, texture.LevelCount);
+                for (int level = 0; level < sizes.Length; level++)
+                {
+                    int size = sizes[level];
+                    var source = new byte[size + 2];
+                    for (int i = 0; i < size; i++)
+                        source[i + 1] = (byte)(i + level);
+
+                    texture.SetData(level, null, source, 1, size);
+                    var edge = new Rectangle(Math.Max(1, 12 >> level) - 1, Math.Max(1, 8 >> level) - 1, 1, 1);
+                    Assert.Throws<ArgumentException>(() => texture.SetData(level, edge, source, 1, 15));
+                    source[size] ^= 0x7f;
+                    texture.SetData(level, edge, source, size - 15, 16);
+
+                    var actual = new byte[size];
+                    texture.GetData(level, null, actual, 0, size);
+                    Assert.AreEqual(source.Skip(1).Take(size).ToArray(), actual);
+                }
+            }
+        }
 #endif
+
+        [Test]
         public void LoadOddSizedDxtCompressed()
         {
+#if DESKTOPGL
+            if (!gd.GraphicsCapabilities.SupportsDxt1 || !gd.GraphicsCapabilities.SupportsNonPowerOfTwo)
+                Assert.Ignore("The active context needs DXT1 and non-power-of-two mipmaps.");
+#endif
             // This is testing that DXT compressed mip levels that
             // are not a multiple of 4 are properly loaded.
 

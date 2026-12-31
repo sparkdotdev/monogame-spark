@@ -92,6 +92,26 @@ namespace Microsoft.Xna.Framework.Graphics
         internal GraphicsCapabilities GraphicsCapabilities { get; private set; }
 
         /// <summary>
+        /// Reports support for native 2D uploads of linear RGBA blocks. This query covers
+        /// DXT5 on DesktopGL and ASTC 4x4 or ETC2 RGBA8 on OpenGL ES. Other formats
+        /// and backends return false. Texture dimensions and memory limits still apply.
+        /// </summary>
+        public bool SupportsCompressedTextureFormat(SurfaceFormat format)
+        {
+            if (IsDisposed || GraphicsCapabilities == null)
+                return false;
+
+#if DESKTOPGL
+            return format == SurfaceFormat.Dxt5 && GraphicsCapabilities.SupportsDxt5;
+#elif GLES
+            return (format == SurfaceFormat.Astc4X4Rgba && GraphicsCapabilities.SupportsAstc)
+                || (format == SurfaceFormat.Rgba8Etc2 && GraphicsCapabilities.SupportsEtc2);
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>
         /// Gets the collection of vertex textures that support texture lookup
         /// in the vertex shader using the texldl statement.
         /// The vertex engine contains four texture sampler stages.

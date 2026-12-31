@@ -7,7 +7,7 @@ under the Microsoft Public License (see [LICENSE.txt](LICENSE.txt)).
 | | |
 |---|---|
 | Upstream base | `v3.8.6.1` (commit `76ed1c2`) |
-| Branch | `spark/3.8.6-tvos-041` |
+| Branch | `spark/3.8.6-hq-042` |
 | Affected platform | DesktopGL, iOS, Android and tvOS; each patch below says which. |
 
 ## Opt-in display scaling (high DPI) for DesktopGL
@@ -290,3 +290,13 @@ These need real hardware and are not covered by the checks above:
 ## Apple TV framework
 
 `MonoGame.Framework.tvOS.csproj` targets .NET 11 and tvOS 26, with the existing Apple GLES game window and GCEventViewController. The tvOS build omits motion sensors and orientation conversion. It uses the default keyboard dialog, message box and media implementations and the existing NO_AUDIO path. A host that needs audio must provide it separately. The tvOS controller adapter reserves the four slots for extended pads, leaving the remote to the system. Unhandled Menu presses go to UIKit. A handled press stays with the registered platform back service.
+
+## Native texture blocks on the four OpenGL heads
+
+The Drums detail cache can query support for DXT5 on DesktopGL, or ASTC 4×4
+and ETC2 RGBA8 on GLES. Each query also checks both upload entry points.
+A DXT3 extension alone cannot enable DXT5. Unavailable formats use RGBA.
+Keep the logical extent of an odd mip at the right and bottom edges while
+allocating and transferring complete blocks, including the last 1×1 level.
+Desktop readback handles those same extents. GLES has no compressed block
+readback through a framebuffer. Test with Texture2DNonVisualTest on DesktopGL.

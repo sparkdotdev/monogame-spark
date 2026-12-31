@@ -587,7 +587,7 @@ namespace Microsoft.Xna.Framework.Graphics
                 glFormat = (PixelFormat)GLPixelFormat.CompressedTextureFormats;
                 break;
 			case SurfaceFormat.Dxt5:
-                if (!supportsS3tc)
+                if (!graphicsDevice.GraphicsCapabilities.SupportsDxt5)
                     goto case InvalidFormat;
 				glInternalFormat = PixelInternalFormat.CompressedRgbaS3tcDxt5Ext;
                 glFormat = (PixelFormat)GLPixelFormat.CompressedTextureFormats;

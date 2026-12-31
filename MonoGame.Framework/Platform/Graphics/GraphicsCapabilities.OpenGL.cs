@@ -28,10 +28,13 @@ namespace Microsoft.Xna.Framework.Graphics
         internal bool SupportsFramebufferObjectIMG { get; private set; }
 
 
+        // Some drivers expose DXT3 alone. That does not establish BC3 support.
+        internal bool SupportsDxt5 { get; private set; }
+
         private void PlatformInitialize(GraphicsDevice device)
         {
 #if GLES
-            SupportsNonPowerOfTwo = GL.HasExtension("GL_OES_texture_npot") ||
+            SupportsNonPowerOfTwo = device.glMajorVersion >= 3 || GL.HasExtension("GL_OES_texture_npot") ||
                 GL.HasExtension("GL_ARB_texture_non_power_of_two") ||
                 GL.HasExtension("GL_IMG_texture_npot") ||
                 GL.HasExtension("GL_NV_texture_npot_2D_mipmap");
@@ -56,10 +59,12 @@ namespace Microsoft.Xna.Framework.Graphics
             SupportsTextureMaxLevel = true;
 #endif
             // Texture compression
-            SupportsS3tc = GL.HasExtension("GL_EXT_texture_compression_s3tc") ||
-                           GL.HasExtension("GL_OES_texture_compression_S3TC") ||
-                           GL.HasExtension("GL_EXT_texture_compression_dxt3") ||
-                           GL.HasExtension("GL_EXT_texture_compression_dxt5");
+            bool s3tc = GL.HasExtension("GL_EXT_texture_compression_s3tc") ||
+                        GL.HasExtension("GL_OES_texture_compression_S3TC");
+            bool dxt5 = s3tc || GL.HasExtension("GL_EXT_texture_compression_dxt5");
+            SupportsS3tc = dxt5 || GL.HasExtension("GL_EXT_texture_compression_dxt3");
+            bool canUpload = GL.CompressedTexImage2D != null && GL.CompressedTexSubImage2D != null;
+            SupportsDxt5 = canUpload && dxt5;
             SupportsDxt1 = SupportsS3tc || GL.HasExtension("GL_EXT_texture_compression_dxt1");
             SupportsPvrtc = GL.HasExtension("GL_IMG_texture_compression_pvrtc");
             SupportsEtc1 = GL.HasExtension("GL_OES_compressed_ETC1_RGB8_texture");
@@ -68,7 +73,10 @@ namespace Microsoft.Xna.Framework.Graphics
 
             if (GL.BoundApi == GL.RenderApi.ES)
             {
-                SupportsEtc2 = device.glMajorVersion >= 3;
+                SupportsEtc2 = canUpload && device.glMajorVersion >= 3;
+                SupportsAstc = canUpload && (GL.HasExtension("GL_KHR_texture_compression_astc_ldr") ||
+                    GL.HasExtension("GL_KHR_texture_compression_astc_hdr") ||
+                    device.glMajorVersion > 3 || (device.glMajorVersion == 3 && device.glMinorVersion >= 2));
             }
 
 

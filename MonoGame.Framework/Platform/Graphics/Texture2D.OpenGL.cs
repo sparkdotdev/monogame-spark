@@ -99,13 +99,14 @@ namespace Microsoft.Xna.Framework.Graphics
                 // Store the current bound texture.
                 var prevTexture = GraphicsExtensions.GetBoundTexture2D();
 
-                if (prevTexture != glTexture)
+                // A reset invalidates the name. Generate and bind before the first full-level reload.
+                if (glTexture < 0)
+                    GenerateGLTextureIfRequired();
+                else if (prevTexture != glTexture)
                 {
                     GL.BindTexture(TextureTarget.Texture2D, glTexture);
                     GraphicsExtensions.CheckGLError();
                 }
-
-                GenerateGLTextureIfRequired();
                 GL.PixelStore(PixelStoreParameter.UnpackAlignment, Math.Min(_format.GetSize(), 8));
 
                 if (glFormat == GLPixelFormat.CompressedTextureFormats)
@@ -232,6 +233,10 @@ namespace Microsoft.Xna.Framework.Graphics
             Threading.BlockOnUIThread(() =>
             {
 #if GLES
+                // GLES cannot read compressed blocks through a framebuffer.
+                if (glFormat == GLPixelFormat.CompressedTextureFormats)
+                    throw new NotSupportedException("Compressed texture readback requires desktop OpenGL.");
+
                 // TODO: check for non renderable formats (formats that can't be attached to FBO)
 
                 var framebufferId = 0;
@@ -255,17 +260,22 @@ namespace Microsoft.Xna.Framework.Graphics
 
                 if (glFormat == GLPixelFormat.CompressedTextureFormats)
                 {
-                    // Note: for compressed format Format.GetSize() returns the size of a 4x4 block
-                    var tFullWidth = Math.Max(this.width >> level, 1) / 4 * pixelToT;
-                    var temp = new T[Math.Max(this.height >> level, 1) / 4 * tFullWidth];
+                    // glGetCompressedTexImage writes every block of this level, including
+                    // the padded right and bottom edges and the final one-block mip levels.
+                    Format.GetBlockSize(out int blockWidth, out int blockHeight);
+                    GetSizeForLevel(Width, Height, level, out int w, out int h);
+                    int columns = (w + blockWidth - 1) / blockWidth;
+                    int rows = (h + blockHeight - 1) / blockHeight;
+                    int tFullWidth = checked(columns * pixelToT);
+                    var temp = new T[checked(rows * tFullWidth)];
                     GL.GetCompressedTexImage(TextureTarget.Texture2D, level, temp);
                     GraphicsExtensions.CheckGLError();
 
-                    var rowCount = rect.Height / 4;
-                    var tRectWidth = rect.Width / 4 * Format.GetSize() / tSizeInByte;
+                    var rowCount = (rect.Height + blockHeight - 1) / blockHeight;
+                    var tRectWidth = (rect.Width + blockWidth - 1) / blockWidth * pixelToT;
                     for (var r = 0; r < rowCount; r++)
                     {
-                        var tempStart = rect.X / 4 * pixelToT + (rect.Top / 4 + r) * tFullWidth;
+                        var tempStart = rect.X / blockWidth * pixelToT + (rect.Top / blockHeight + r) * tFullWidth;
                         var dataStart = startIndex + r * tRectWidth;
                         Array.Copy(temp, tempStart, data, dataStart, tRectWidth);
                     }
